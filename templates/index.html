@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Weather Chatbot</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/modern-normalize/2.0.0/modern-normalize.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+</head>
+<body style="--bg-color: {{ bg_color }}">
+<div class="app">
+    <header>
+        <h1>Weather Chatbot</h1>
+        <p class="subtitle">Ask for a city to get the forecast. Unique city limit: {{ city_limit }}</p>
+    </header>
+
+    <main>
+        <div id="chat" class="chat"></div>
+        <form id="chat-form" class="chat-form">
+            <input type="text" id="message" name="message" placeholder="Type a city name..." autocomplete="off" required>
+            <button type="submit">Send</button>
+        </form>
+    </main>
+
+    <footer>
+        <a href="{{ url_for('admin') }}">Admin</a>
+    </footer>
+</div>
+
+<script>
+const chatEl = document.getElementById('chat');
+const formEl = document.getElementById('chat-form');
+const inputEl = document.getElementById('message');
+
+function addMessage(role, html) {
+    const block = document.createElement('div');
+    block.className = 'msg ' + role;
+    block.innerHTML = html;
+    chatEl.appendChild(block);
+    chatEl.scrollTop = chatEl.scrollHeight;
+}
+
+formEl.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const text = inputEl.value.trim();
+    if (!text) return;
+
+    addMessage('user', `<div class='bubble'>${text}</div>`);
+    inputEl.value = '';
+
+    try {
+        const formData = new FormData();
+        formData.append('message', text);
+        const res = await fetch('{{ url_for('chat') }}', { method: 'POST', body: formData });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Request failed');
+
+        const forecastHtml = (data.forecast || []).map(d => `
+            <li><strong>${d.date}</strong>: ${d.min_c}°C - ${d.max_c}°C, ${d.text}</li>
+        `).join('');
+
+        addMessage('bot', `
+            <div class='bubble'>
+                <div class='title'>${data.title}</div>
+                <div>${data.current}</div>
+                <ul class='forecast'>${forecastHtml}</ul>
+            </div>
+        `);
+    } catch (err) {
+        addMessage('bot', `<div class='bubble error'>${err.message}</div>`);
+    }
+});
+</script>
+</body>
+</html>
